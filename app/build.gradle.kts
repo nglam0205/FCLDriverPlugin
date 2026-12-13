@@ -3,9 +3,31 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.android)
 }
 
+val signingEnvironment = listOf(
+    "ANDROID_KEYSTORE_PATH",
+    "ANDROID_KEYSTORE_PASSWORD",
+    "ANDROID_KEY_ALIAS",
+    "ANDROID_KEY_PASSWORD",
+).associateWith { System.getenv(it) }
+val hasSigningEnvironment = signingEnvironment.values.any { !it.isNullOrBlank() }
+require(!hasSigningEnvironment || signingEnvironment.values.all { !it.isNullOrBlank() }) {
+    "All Android signing environment variables must be set together."
+}
+
 android {
     namespace = "com.mio.plugin.renderer"
     compileSdk = 34
+
+    signingConfigs {
+        if (hasSigningEnvironment) {
+            create("release") {
+                storeFile = file(requireNotNull(signingEnvironment["ANDROID_KEYSTORE_PATH"]))
+                storePassword = requireNotNull(signingEnvironment["ANDROID_KEYSTORE_PASSWORD"])
+                keyAlias = requireNotNull(signingEnvironment["ANDROID_KEY_ALIAS"])
+                keyPassword = requireNotNull(signingEnvironment["ANDROID_KEY_PASSWORD"])
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.mio.plugin.renderer"
@@ -18,6 +40,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasSigningEnvironment) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         configureEach {
             //应用名
