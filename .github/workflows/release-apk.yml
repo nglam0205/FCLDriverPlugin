@@ -3,6 +3,12 @@ name: Build APK and upload to release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub Release tag to upload the APK to
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -26,8 +32,15 @@ jobs:
       - name: Build release APK
         run: bash ./gradlew assembleRelease
 
+      - name: Verify target release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+        run: gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
+
       - name: Upload APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag || github.event.release.tag_name }}
           files: app/build/outputs/apk/release/*.apk
           fail_on_unmatched_files: true
